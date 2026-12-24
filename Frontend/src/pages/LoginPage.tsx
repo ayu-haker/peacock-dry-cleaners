@@ -154,7 +154,7 @@ export default function LoginPage() {
       <div className="w-full max-w-md">
         <Card>
           <div className="mb-4 text-center">
-            <img src={brand.logo} alt={brand.name} className="mx-auto mb-2 h-14 invert" />
+            <img src={brand.logo} alt={brand.name} className="mx-auto mb-2 h-16 w-16 rounded-full object-cover shadow-sm" />
             <h1 className="font-display text-xl font-semibold text-ink">{brand.name}</h1>
             <p className="text-xs text-ink/60">Kursi Road (Tedhi Pulia) • Gomti Nagar • Hazratganj | Lucknow</p>
           </div>

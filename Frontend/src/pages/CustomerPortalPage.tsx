@@ -315,7 +315,7 @@ export default function CustomerPortalPage() {
       <header className="sticky top-0 z-20 bg-pine px-4 py-3 text-white shadow">
         <div className="mx-auto flex max-w-3xl items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <img src={brand.logo} alt={brand.name} className="h-8 w-8" />
+            <img src={brand.logo} alt={brand.name} className="h-9 w-9 rounded-full object-cover" />
             <div>
               <div className="font-display text-base font-semibold leading-tight">{brand.name}</div>
               <div className="text-xs text-white/80">

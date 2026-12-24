@@ -60,6 +60,13 @@ async function ensureDefaultRiders(): Promise<void> {
   }
 }
 
+async function findRiderByPhone(digits: string, withPassword = false) {
+  const query = User.find({ role: 'rider', isActive: true });
+  if (withPassword) query.select('+passwordHash');
+  const riders = await query;
+  return riders.find((r) => r.phone.replace(/\D/g, '').slice(-10) === digits) || null;
+}
+
 router.post(
   '/send-otp',
   riderAuthLimiter,
@@ -70,11 +77,7 @@ router.post(
       throw ApiError.badRequest('Please enter a valid 10-digit rider mobile number.');
     }
 
-    const rider = await User.findOne({
-      role: 'rider',
-      isActive: true,
-      phone: { $regex: `${digits}$` },
-    }).lean();
+    const rider = await findRiderByPhone(digits, false);
     if (!rider) {
       throw ApiError.notFound('Rider phone number not registered. Ask Admin to add you first.');
     }
@@ -105,11 +108,7 @@ router.post(
       throw ApiError.unauthorized(check.reason || 'Invalid OTP');
     }
 
-    const rider = await User.findOne({
-      role: 'rider',
-      isActive: true,
-      phone: { $regex: `${digits}$` },
-    });
+    const rider = await findRiderByPhone(digits, false);
     if (!rider) throw ApiError.notFound('Rider not found');
 
     const token = jwt.sign(
@@ -151,11 +150,7 @@ router.post(
       throw ApiError.badRequest('10-digit phone number and password are required.');
     }
 
-    const rider = await User.findOne({
-      role: 'rider',
-      isActive: true,
-      phone: { $regex: `${digits}$` },
-    }).select('+passwordHash');
+    const rider = await findRiderByPhone(digits, true);
 
     if (!rider || !(await argon2.verify(rider.passwordHash, password))) {
       throw ApiError.unauthorized('Invalid rider phone number or password.');
@@ -231,11 +226,12 @@ router.post(
       throw ApiError.forbidden('Only admins or store managers can add delivery partners.');
     }
     const name = String(req.body?.name ?? '').trim().slice(0, 80);
-    const phone = String(req.body?.phone ?? '').trim().slice(0, 15);
+    const digits = String(req.body?.phone ?? '').replace(/\D/g, '').slice(-10);
+    const phone = digits.length === 10 ? `+91${digits}` : String(req.body?.phone ?? '').trim().slice(0, 15);
     const email = String(req.body?.email ?? '').trim().toLowerCase().slice(0, 120);
     const password = String(req.body?.password ?? 'PeacockRider@123');
-    if (!name || !phone || !email) {
-      throw ApiError.badRequest('Name, phone, and email are required.');
+    if (!name || digits.length !== 10 || !email) {
+      throw ApiError.badRequest('Name, 10-digit phone number, and email are required.');
     }
 
     const hqStore = (await Store.findOne({ isHeadquarters: true }).lean()) ?? (await Store.findOne().lean());

@@ -54,6 +54,7 @@ export default function RidersPage() {
   // Live Rider GPS sharing
   const [sharingLive, setSharingLive] = useState(false);
   const [liveStatusText, setLiveStatusText] = useState<string | null>(null);
+  const [riderCoords, setRiderCoords] = useState<{ lat: number; lng: number } | null>(null);
   const watchIdRef = useRef<number | null>(null);
   const [trackRiderModal, setTrackRiderModal] = useState<RiderPartner | null>(null);
 
@@ -116,6 +117,7 @@ export default function RidersPage() {
         const lat = Number(pos.coords.latitude.toFixed(6));
         const lng = Number(pos.coords.longitude.toFixed(6));
         const acc = Math.round(pos.coords.accuracy);
+        setRiderCoords({ lat, lng });
         void updateRiderLiveLocation(lat, lng, acc)
           .then(() => {
             setLiveStatusText(`Live GPS active (${lat}, ${lng}) • Updated ${new Date().toLocaleTimeString('en-IN')}`);
@@ -436,6 +438,14 @@ export default function RidersPage() {
           ) : (
             phoneOrders.map((ord) => {
               const hasGps = Boolean(ord.pickupLocation?.lat && ord.pickupLocation?.lng);
+              const fallbackCenter =
+                ord.customerId?.pincode === '226001' || ord.pickupZone?.toLowerCase().includes('hazratganj')
+                  ? { lat: 26.8467, lng: 80.9462 }
+                  : ord.customerId?.pincode === '226010' || ord.pickupZone?.toLowerCase().includes('gomti')
+                    ? { lat: 26.8500, lng: 80.9960 }
+                    : { lat: 26.9065, lng: 80.9585 };
+              const mapLat = hasGps ? ord.pickupLocation!.lat! : fallbackCenter.lat;
+              const mapLng = hasGps ? ord.pickupLocation!.lng! : fallbackCenter.lng;
               const mapsUrl = hasGps
                 ? `https://www.google.com/maps/dir/?api=1&destination=${ord.pickupLocation!.lat},${ord.pickupLocation!.lng}`
                 : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${ord.customerId?.address || ''} Lucknow ${ord.customerId?.pincode || ''}`)}`;
@@ -445,11 +455,15 @@ export default function RidersPage() {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-display text-lg font-bold text-ink">{ord.orderRef}</span>
-                        {hasGps ? (
-                          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                            Exact GPS Pin
-                          </span>
-                        ) : null}
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                            hasGps
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                              : 'border-slate-200 bg-slate-50 text-slate-700'
+                          }`}
+                        >
+                          {hasGps ? 'Exact GPS Pin' : 'Area Map'}
+                        </span>
                       </div>
                       <div className="text-sm font-semibold text-ink">{ord.customerId?.name}</div>
                       <div className="text-xs text-ink/65">
@@ -466,17 +480,21 @@ export default function RidersPage() {
                     </span>
                   </div>
 
-                  {hasGps ? (
-                    <div className="mt-3">
-                      <InteractiveMap
-                        lat={ord.pickupLocation!.lat!}
-                        lng={ord.pickupLocation!.lng!}
-                        zoom={16}
-                        heightClass="h-40"
-                        interactive={false}
-                      />
-                    </div>
-                  ) : null}
+                  <div className="mt-3 space-y-1">
+                    <InteractiveMap
+                      lat={mapLat}
+                      lng={mapLng}
+                      zoom={hasGps ? 16 : 14}
+                      heightClass="h-44"
+                      interactive={false}
+                      secondaryPin={riderCoords ? { ...riderCoords, label: 'You' } : null}
+                    />
+                    {riderCoords ? (
+                      <div className="text-[11px] text-ink/65">
+                        Teal Pin: Customer | Gold Pin: Your Live Location
+                      </div>
+                    ) : null}
+                  </div>
 
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     {ord.customerId?.phone ? (

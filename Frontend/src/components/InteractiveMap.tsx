@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -51,8 +51,11 @@ export function InteractiveMap({
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
   const riderMarkerRef = useRef<L.Marker | null>(null);
+  const routeLineRef = useRef<L.Polyline | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+
+  const [routeMeta, setRouteMeta] = useState<{ distanceKm: string; etaMin: number } | null>(null);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -93,41 +96,92 @@ export function InteractiveMap({
       mapRef.current = null;
       markerRef.current = null;
       riderMarkerRef.current = null;
+      routeLineRef.current = null;
     };
   }, []);
 
   useEffect(() => {
     if (!mapRef.current || !markerRef.current) return;
+    const map = mapRef.current;
     markerRef.current.setLatLng([lat, lng]);
 
-    if (secondaryPin) {
-      if (!riderMarkerRef.current) {
-        riderMarkerRef.current = L.marker([secondaryPin.lat, secondaryPin.lng], {
-          icon: RIDER_PIN_ICON,
-          title: secondaryPin.label || 'Delivery Partner',
-        }).addTo(mapRef.current);
-      } else {
-        riderMarkerRef.current.setLatLng([secondaryPin.lat, secondaryPin.lng]);
-      }
-      const bounds = L.latLngBounds([
-        [lat, lng],
-        [secondaryPin.lat, secondaryPin.lng],
-      ]);
-      mapRef.current.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
-    } else {
+    if (!secondaryPin) {
       if (riderMarkerRef.current) {
         riderMarkerRef.current.remove();
         riderMarkerRef.current = null;
       }
-      mapRef.current.setView([lat, lng], zoom, { animate: true });
+      if (routeLineRef.current) {
+        routeLineRef.current.remove();
+        routeLineRef.current = null;
+      }
+      setRouteMeta(null);
+      map.setView([lat, lng], zoom, { animate: true });
+      return;
     }
+
+    if (!riderMarkerRef.current) {
+      riderMarkerRef.current = L.marker([secondaryPin.lat, secondaryPin.lng], {
+        icon: RIDER_PIN_ICON,
+        title: secondaryPin.label || 'Delivery Partner',
+      }).addTo(map);
+    } else {
+      riderMarkerRef.current.setLatLng([secondaryPin.lat, secondaryPin.lng]);
+    }
+
+    const controller = new AbortController();
+    const url = `https://router.project-osrm.org/route/v1/driving/${secondaryPin.lng},${secondaryPin.lat};${lng},${lat}?overview=full&geometries=geojson`;
+
+    fetch(url, { signal: controller.signal })
+      .then((res) => res.json())
+      .then((data: { routes?: Array<{ distance: number; duration: number; geometry: { coordinates: [number, number][] } }> }) => {
+        const route = data.routes?.[0];
+        if (!route || !mapRef.current) return;
+
+        const latLngs: [number, number][] = route.geometry.coordinates.map(([lon, la]) => [la, lon]);
+        if (routeLineRef.current) {
+          routeLineRef.current.setLatLngs(latLngs);
+        } else {
+          routeLineRef.current = L.polyline(latLngs, {
+            color: '#000000',
+            weight: 4,
+            opacity: 0.88,
+            lineJoin: 'round',
+          }).addTo(mapRef.current);
+        }
+
+        setRouteMeta({
+          distanceKm: (route.distance / 1000).toFixed(1),
+          etaMin: Math.max(1, Math.round(route.duration / 60)),
+        });
+
+        mapRef.current.fitBounds(routeLineRef.current.getBounds(), { padding: [36, 36], maxZoom: 16 });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted && mapRef.current) {
+          const bounds = L.latLngBounds([
+            [lat, lng],
+            [secondaryPin.lat, secondaryPin.lng],
+          ]);
+          mapRef.current.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
+        }
+      });
+
+    return () => controller.abort();
   }, [lat, lng, zoom, secondaryPin?.lat, secondaryPin?.lng]);
 
   return (
-    <div
-      ref={containerRef}
-      className={`w-full overflow-hidden rounded-xl border border-ink/15 ${heightClass}`}
-      style={{ zIndex: 1 }}
-    />
+    <div className="space-y-1">
+      <div
+        ref={containerRef}
+        className={`w-full overflow-hidden rounded-xl border border-ink/15 ${heightClass}`}
+        style={{ zIndex: 1 }}
+      />
+      {routeMeta ? (
+        <div className="flex items-center justify-between text-xs font-semibold text-ink">
+          <span>Route: {routeMeta.distanceKm} km</span>
+          <span>Est. Drive: {routeMeta.etaMin} min</span>
+        </div>
+      ) : null}
+    </div>
   );
 }

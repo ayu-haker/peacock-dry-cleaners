@@ -327,6 +327,24 @@ export default function RidersPage() {
                           WhatsApp Bill
                         </a>
                       ) : null}
+                      {(() => {
+                        const lat = ord.pickupLocation?.lat ?? ord.customerId?.location?.lat;
+                        const lng = ord.pickupLocation?.lng ?? ord.customerId?.location?.lng;
+                        const url =
+                          lat && lng
+                            ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
+                            : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${ord.customerId?.address || ''} Lucknow ${ord.customerId?.pincode || ''}`)}`;
+                        return (
+                          <a
+                            href={url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rounded-lg border border-ink/20 bg-cream px-2.5 py-1 text-xs font-semibold text-ink"
+                          >
+                            {lat && lng ? 'Customer GPS Map' : 'Customer Map'}
+                          </a>
+                        );
+                      })()}
                     </div>
 
                     <div className="mt-3 grid gap-2 border-t border-ink/10 pt-3 sm:grid-cols-[1fr_auto_auto]">
@@ -437,17 +455,19 @@ export default function RidersPage() {
             </Card>
           ) : (
             phoneOrders.map((ord) => {
-              const hasGps = Boolean(ord.pickupLocation?.lat && ord.pickupLocation?.lng);
+              const custLat = ord.pickupLocation?.lat ?? ord.customerId?.location?.lat ?? null;
+              const custLng = ord.pickupLocation?.lng ?? ord.customerId?.location?.lng ?? null;
+              const hasGps = Boolean(custLat && custLng);
               const fallbackCenter =
                 ord.customerId?.pincode === '226001' || ord.pickupZone?.toLowerCase().includes('hazratganj')
                   ? { lat: 26.8467, lng: 80.9462 }
                   : ord.customerId?.pincode === '226010' || ord.pickupZone?.toLowerCase().includes('gomti')
                     ? { lat: 26.8500, lng: 80.9960 }
                     : { lat: 26.9065, lng: 80.9585 };
-              const mapLat = hasGps ? ord.pickupLocation!.lat! : fallbackCenter.lat;
-              const mapLng = hasGps ? ord.pickupLocation!.lng! : fallbackCenter.lng;
+              const mapLat = hasGps ? custLat! : fallbackCenter.lat;
+              const mapLng = hasGps ? custLng! : fallbackCenter.lng;
               const mapsUrl = hasGps
-                ? `https://www.google.com/maps/dir/?api=1&destination=${ord.pickupLocation!.lat},${ord.pickupLocation!.lng}`
+                ? `https://www.google.com/maps/dir/?api=1&destination=${custLat},${custLng}`
                 : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${ord.customerId?.address || ''} Lucknow ${ord.customerId?.pincode || ''}`)}`;
               return (
                 <Card key={ord._id}>

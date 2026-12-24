@@ -41,6 +41,7 @@ export interface RiderTaskOrder {
     address: string | null;
     city: string | null;
     pincode: string | null;
+    location?: { lat: number | null; lng: number | null };
   };
 }
 

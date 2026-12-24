@@ -283,7 +283,7 @@ router.get(
     const [hqStore, orders] = await Promise.all([
       Store.findOne({ isHeadquarters: true }).select('upiId helplinePhone').lean(),
       Order.find(filter)
-        .populate('customerId', 'name phone address city pincode')
+        .populate('customerId', 'name phone address city pincode location')
         .sort({ createdAt: -1 })
         .limit(60)
         .lean(),
@@ -291,7 +291,17 @@ router.get(
 
     const origin = req.headers.origin || undefined;
     const data = orders.map((o) => {
-      const cust = o.customerId as unknown as { name?: string; phone?: string } | null;
+      const cust = o.customerId as unknown as {
+        name?: string;
+        phone?: string;
+        location?: { lat?: number | null; lng?: number | null; accuracy?: number | null };
+      } | null;
+      const effectivePickupLocation =
+        o.pickupLocation?.lat && o.pickupLocation?.lng
+          ? o.pickupLocation
+          : cust?.location?.lat && cust?.location?.lng
+            ? { lat: cust.location.lat, lng: cust.location.lng, accuracy: cust.location.accuracy ?? null }
+            : undefined;
       const wp = buildWhatsappOrderMessage({
         orderId: o._id.toString(),
         orderRef: o.orderRef,
@@ -309,6 +319,7 @@ router.get(
       });
       return {
         ...o,
+        pickupLocation: effectivePickupLocation ?? o.pickupLocation,
         riderStatus: o.riderStatus || 'unassigned',
         whatsappMessage: wp.message,
         whatsappUrl: wp.whatsappUrl,

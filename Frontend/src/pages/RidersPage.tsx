@@ -57,6 +57,7 @@ export default function RidersPage() {
   const [riderCoords, setRiderCoords] = useState<{ lat: number; lng: number } | null>(null);
   const watchIdRef = useRef<number | null>(null);
   const [trackRiderModal, setTrackRiderModal] = useState<RiderPartner | null>(null);
+  const [orderMapModal, setOrderMapModal] = useState<RiderTaskOrder | null>(null);
 
   function notify(msg: string) {
     setToast(msg);
@@ -132,6 +133,22 @@ export default function RidersPage() {
       },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
     );
+  }
+
+  function openInAppOrderMap(ord: RiderTaskOrder) {
+    setOrderMapModal(ord);
+    if (!riderCoords && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setRiderCoords({
+            lat: Number(pos.coords.latitude.toFixed(6)),
+            lng: Number(pos.coords.longitude.toFixed(6)),
+          });
+        },
+        () => {},
+        { enableHighAccuracy: true, timeout: 8000 },
+      );
+    }
   }
 
   async function handleAllot(orderId: string) {
@@ -327,24 +344,13 @@ export default function RidersPage() {
                           WhatsApp Bill
                         </a>
                       ) : null}
-                      {(() => {
-                        const lat = ord.pickupLocation?.lat ?? ord.customerId?.location?.lat;
-                        const lng = ord.pickupLocation?.lng ?? ord.customerId?.location?.lng;
-                        const url =
-                          lat && lng
-                            ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
-                            : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${ord.customerId?.address || ''} Lucknow ${ord.customerId?.pincode || ''}`)}`;
-                        return (
-                          <a
-                            href={url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="rounded-lg border border-ink/20 bg-cream px-2.5 py-1 text-xs font-semibold text-ink"
-                          >
-                            {lat && lng ? 'Customer GPS Map' : 'Customer Map'}
-                          </a>
-                        );
-                      })()}
+                      <button
+                        type="button"
+                        onClick={() => openInAppOrderMap(ord)}
+                        className="rounded-lg border border-ink/20 bg-cream px-2.5 py-1 text-xs font-semibold text-ink hover:bg-ink/5"
+                      >
+                        {ord.pickupLocation?.lat || ord.customerId?.location?.lat ? 'Customer GPS Map' : 'View Map'}
+                      </button>
                     </div>
 
                     <div className="mt-3 grid gap-2 border-t border-ink/10 pt-3 sm:grid-cols-[1fr_auto_auto]">
@@ -466,9 +472,6 @@ export default function RidersPage() {
                     : { lat: 26.9065, lng: 80.9585 };
               const mapLat = hasGps ? custLat! : fallbackCenter.lat;
               const mapLng = hasGps ? custLng! : fallbackCenter.lng;
-              const mapsUrl = hasGps
-                ? `https://www.google.com/maps/dir/?api=1&destination=${custLat},${custLng}`
-                : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${ord.customerId?.address || ''} Lucknow ${ord.customerId?.pincode || ''}`)}`;
               return (
                 <Card key={ord._id}>
                   <div className="flex items-start justify-between gap-2">
@@ -525,14 +528,13 @@ export default function RidersPage() {
                         Call Customer
                       </a>
                     ) : null}
-                    <a
-                      href={mapsUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center justify-center rounded-xl border border-ink/15 bg-cream py-3 text-sm font-semibold text-ink"
+                    <button
+                      type="button"
+                      onClick={() => openInAppOrderMap(ord)}
+                      className="flex items-center justify-center rounded-xl border border-ink/15 bg-cream py-3 text-sm font-semibold text-ink hover:bg-ink/5"
                     >
-                      {hasGps ? 'Navigate (Exact)' : 'Open Maps'}
-                    </a>
+                      Show Route Map
+                    </button>
                   </div>
 
                   <div className="mt-2">
@@ -579,6 +581,52 @@ export default function RidersPage() {
           )}
         </div>
       )}
+
+      {orderMapModal ? (
+        <Modal title={`Route Map - ${orderMapModal.orderRef}`} onClose={() => setOrderMapModal(null)}>
+          {(() => {
+            const cLat = orderMapModal.pickupLocation?.lat ?? orderMapModal.customerId?.location?.lat ?? null;
+            const cLng = orderMapModal.pickupLocation?.lng ?? orderMapModal.customerId?.location?.lng ?? null;
+            const fallback =
+              orderMapModal.customerId?.pincode === '226001' || orderMapModal.pickupZone?.toLowerCase().includes('hazratganj')
+                ? { lat: 26.8467, lng: 80.9462 }
+                : orderMapModal.customerId?.pincode === '226010' || orderMapModal.pickupZone?.toLowerCase().includes('gomti')
+                  ? { lat: 26.8500, lng: 80.9960 }
+                  : { lat: 26.9065, lng: 80.9585 };
+            const targetLat = cLat ?? fallback.lat;
+            const targetLng = cLng ?? fallback.lng;
+            const assignedRiderObj = riders.find((r) => r._id === orderMapModal.assignedRiderId);
+            const secondPin = riderCoords
+              ? { ...riderCoords, label: 'You' }
+              : assignedRiderObj?.liveLocation?.lat && assignedRiderObj?.liveLocation?.lng
+                ? {
+                    lat: assignedRiderObj.liveLocation.lat,
+                    lng: assignedRiderObj.liveLocation.lng,
+                    label: assignedRiderObj.name,
+                  }
+                : null;
+            return (
+              <div className="space-y-3">
+                <div className="text-xs text-ink/70">
+                  <strong>{orderMapModal.customerId?.name || 'Customer'}</strong> —{' '}
+                  {orderMapModal.customerId?.address || 'Lucknow'}
+                </div>
+                <InteractiveMap
+                  lat={targetLat}
+                  lng={targetLng}
+                  zoom={cLat ? 16 : 14}
+                  heightClass="h-80"
+                  interactive={false}
+                  secondaryPin={secondPin}
+                />
+                <div className="text-[11px] text-ink/65">
+                  Teal Pin: Customer Location {secondPin ? '| Gold Pin: Rider Live GPS | Black Line: Road Route' : ''}
+                </div>
+              </div>
+            );
+          })()}
+        </Modal>
+      ) : null}
 
       {trackRiderModal?.liveLocation?.lat && trackRiderModal?.liveLocation?.lng ? (
         <Modal title={`Live Location: ${trackRiderModal.name}`} onClose={() => setTrackRiderModal(null)}>

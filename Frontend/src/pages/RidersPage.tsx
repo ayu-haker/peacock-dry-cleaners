@@ -291,10 +291,10 @@ export default function RidersPage() {
                           <span className="font-display font-semibold text-ink">{ord.orderRef}</span>
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
-                              STATUS_BADGE[ord.riderStatus] || 'bg-ink/10 text-ink'
+                              STATUS_BADGE[ord.riderStatus || 'unassigned'] || 'bg-ink/10 text-ink'
                             }`}
                           >
-                            {ord.riderStatus.replace(/_/g, ' ')}
+                            {(ord.riderStatus || 'unassigned').replace(/_/g, ' ')}
                           </span>
                         </div>
                         <div className="mt-1 text-sm font-medium text-ink">
@@ -459,10 +459,10 @@ export default function RidersPage() {
                     </div>
                     <span
                       className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase ${
-                        STATUS_BADGE[ord.riderStatus] || 'bg-ink/10'
+                        STATUS_BADGE[ord.riderStatus || 'unassigned'] || 'bg-ink/10'
                       }`}
                     >
-                      {ord.riderStatus.replace(/_/g, ' ')}
+                      {(ord.riderStatus || 'unassigned').replace(/_/g, ' ')}
                     </span>
                   </div>
 

@@ -313,6 +313,7 @@ router.get(
       });
       return {
         ...o,
+        riderStatus: o.riderStatus || 'unassigned',
         whatsappMessage: wp.message,
         whatsappUrl: wp.whatsappUrl,
       };

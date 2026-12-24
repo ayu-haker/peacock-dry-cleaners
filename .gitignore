@@ -1,0 +1,76 @@
+# ------------------------------------------------------------------
+# Dependencies
+# ------------------------------------------------------------------
+node_modules/
+.pnp
+.pnp.js
+
+# ------------------------------------------------------------------
+# Secrets — never commit real credentials.
+# .env.example files ARE committed as templates.
+# ------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+
+# ------------------------------------------------------------------
+# Build output
+# ------------------------------------------------------------------
+dist/
+dist-ssr/
+build/
+*.tsbuildinfo
+
+# ------------------------------------------------------------------
+# Logs
+# ------------------------------------------------------------------
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ------------------------------------------------------------------
+# Caches
+# ------------------------------------------------------------------
+.cache/
+.vite/
+.temp/
+.tmp/
+coverage/
+
+# ------------------------------------------------------------------
+# Editor / OS
+# ------------------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.local
+
+# Built CRM served by the API (single-service deploy). Generated at deploy time
+# by `npm run build` (Render buildCommand), so it is NOT committed — the repo
+# stays source-only and each deploy builds with its own brand env.
+Backend/public/
+
+# Local build artifact
+*.zip
+
+# Purge backups — full JSON dump of a deleted store's data (sensitive). Never commit.
+backups/
+
+# ----------------------------------------------------------------------------
+# Store removal (ops script — run from the Backend/ folder):
+#   npm run stores:purge                               # list all stores + their data counts
+#   npm run stores:purge -- --codes NL05,NL06          # DRY RUN — shows exactly what would be deleted
+#   npm run stores:purge -- --codes NL05,NL06 --yes    # writes a JSON backup to Backend/backups/, then deletes
+# - Deletes the store AND all its data (orders, customers, payments, wallet,
+#   invoices, packages, notifications, audit, counters, and that store's staff).
+# - The HQ/plant store (NL01) and super_admin users are NEVER deleted.
+# - Needs the DB connection (MONGODB_URI) set — same as running the app.
+# ----------------------------------------------------------------------------
+
+# Local embedded MongoDB data
+Backend/data/

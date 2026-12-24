@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+*.log
+
+# Ops backups from stores:purge — never commit customer data
+backups/

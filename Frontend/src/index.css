@@ -1,0 +1,73 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-cream text-ink font-sans;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-logo {
+    @apply font-display font-medium;
+  }
+}
+
+/* Thermal receipt printing: lay the page out for an 80 mm roll so the 7.6 cm
+   bill fills it instead of being clipped. Barcode tags (3.5 cm) fit inside this
+   width too. */
+@media print {
+  @page {
+    /* 38mm = the tag label roll width; auto height = print continuously (no fixed
+       page that forces a feed between tags). The remaining big gap is the printer
+       in Label/Gap mode — set the printer paper type to "Continuous". */
+    size: 38mm auto;
+    margin: 0;
+  }
+  html,
+  body {
+    background: #fff;
+  }
+  .bill-thermal {
+    width: 7.6cm;
+    margin: 0 auto;
+    /* keep the header/total colour on printers that honour it */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-pine text-white font-semibold rounded-lg px-4 py-2.5 shadow-sm hover:bg-[#0B4641] transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-cta {
+    @apply bg-marigold text-white font-semibold rounded-lg px-4 py-2.5 shadow-sm hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .badge-error {
+    @apply bg-rust text-white text-sm font-medium rounded px-2 py-0.5 inline-flex items-center gap-1;
+  }
+
+  .text-error {
+    @apply text-rust font-medium;
+  }
+}
+
+/* Ensure camera viewfinder video fills the scanner box properly */
+#qr-camera-reader {
+  width: 100% !important;
+  border: none !important;
+}
+#qr-camera-reader video {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  border-radius: 0.75rem;
+  object-fit: cover !important;
+}
+

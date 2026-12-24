@@ -1,0 +1,30 @@
+# Render Blueprint — one Web Service hosts the API and the built CRM.
+# Dashboard → New → Blueprint → pick this repo. Secrets are entered in the
+# dashboard (sync: false); nothing sensitive lives in this file.
+services:
+  - type: web
+    name: laundrify
+    runtime: node
+    region: singapore
+    plan: starter            # free tier sleeps → the delay-watcher job would stop; avoid it
+    rootDir: .
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    buildFilter:
+      ignoredPaths:
+        - "**/*.md"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false          # MongoDB Atlas connection string
+      - key: JWT_SECRET
+        generateValue: true  # Render generates a strong random value once
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: COOKIE_NAME
+        value: laundrify_session
+      - key: CORS_ORIGINS
+        sync: false          # https://<your-service>.onrender.com (or your custom domain)

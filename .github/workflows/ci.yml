@@ -1,0 +1,60 @@
+name: CI
+
+# Runs on every push (so feature branches get checked) and on PRs into main.
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend — typecheck, test (with MongoDB), build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Backend
+    # A throwaway MongoDB the integration tests connect to. Standalone is fine:
+    # the payment path uses conditional-atomic updates + compensation, not
+    # transactions, so single-node Mongo exercises the real concurrency guards.
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Un-gates src/tests/payments.integration.test.ts (the overpay/race + ledger tests).
+      TEST_MONGODB_URI: mongodb://localhost:27017/laundrify_test
+      JWT_SECRET: ci-test-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: Backend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  frontend:
+    name: Frontend — build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - run: npm ci
+      # `build` is `tsc -b && vite build`, so this is the frontend typecheck + bundle.
+      - run: npm run build
